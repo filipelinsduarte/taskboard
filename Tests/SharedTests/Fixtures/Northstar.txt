@@ -1,0 +1,24 @@
+Agent's take:
+• Sam shared the v2 pricing page and latest attribution export on 16 Nov. The export's figures and any completed review are absent from the card.
+• Check whether the 18 Nov alternatives piece went live and reconcile earlier dates before assuming nine remain.
+• Use Sam's pricing page in the 25 Nov comparison piece and keep the two guides distinct.
+Action: Approve the export review and remaining publication schedule
+Open Sam's 16 Nov export in #team-northstar. Report organic sign-ups and paid conversions where the data supports the breakdown.
+Check the CMS for the scheduled workflow articles. Reschedule any missing pieces with the editorial owner.
+Approve keeping the scheduled dates for unpublished pieces: Workflow guide on 21 Nov, Pricing breakdown on 25 Nov, API limits on 27 Nov, Templates on 2 Dec and Best integrations on 3 Dec. Verify pricing, add screenshots and check for unpublished drafts before each goes live.
+Cite https://northstar.example/blog/api-pricing, ask Sam for the announcement URL in his 16 Nov thread and link to his comparison when it goes live.
+Prepared by TaskBoard Brain, 20 Nov 2026, 15:30. Nothing sent, charged or changed.
+
+Update 17 Nov 2026, 09:40 (tracker): In #team-northstar on 16 Nov, Sam shared the v2 API pricing page at 22:22 (https://northstar.example/blog/api-pricing) and attached their attribution sheet export at 22:31. Still In progress.
+Review the attribution export
+Get the announcement link
+Link to Sam's own comparison once live
+Proposed action (updated 17 Nov 2026, 09:40, not sent): First step: review the attribution export Sam attached. Short thread reply in #team-northstar:
+thanks Sam! will cite the pricing page in the upcoming articles. do you have the link to the announcement too?
+Nothing sent by the tracker.
+
+Update 16 Nov 2026, 09:35 (tracker): Sam posted in #team-northstar at 21:21 on 13 Nov about publishing a comparison article. Still In progress.
+Get the announcement link and current pricing page to cite
+Proposed action (updated 16 Nov 2026, 09:35, not sent): Short thread reply under your 00:04 update in #team-northstar:
+hey Sam! could you share the announcement link and the new pricing page?
+Nothing sent by the tracker.

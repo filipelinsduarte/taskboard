@@ -1,0 +1,9 @@
+Agent's take:
+• The 19 Nov 21:30 update says both drafts were shared and Jordan said the layout looked cleaner.
+• Jordan is waiting on Casey's final sign-off. Ask for a decision on each draft and suggest a rollout order.
+Action: Hold until 23 Nov 2026, then send
+To: Jordan Ellis, Slack #team-beaconcare
+Subject: (Slack thread reply)
+Hey Jordan,
+Could Casey give us a yes or flag any final edits for each draft? Once they're approved, I'd start with the docs playlist, then embed the clips in the onboarding guides and newsletter. Does that order work for you?
+Prepared by TaskBoard Brain, 20 Nov 2026, 15:30. Nothing sent, charged or changed.

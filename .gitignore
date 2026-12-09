@@ -1,0 +1,13 @@
+.build/
+.build-tests/
+.swiftpm/
+*.app/
+*.xcodeproj/
+*.xcworkspace/
+__pycache__/
+*.pyc
+.DS_Store
+*.log
+tmp/
+.env
+secrets/

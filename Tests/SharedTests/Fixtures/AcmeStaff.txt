@@ -1,0 +1,9 @@
+Agent's take:
+• Taylor approved the rewritten release notes and separate US and UK sections on 18 Nov. The 19 Nov deadline has passed and the card has no live confirmation.
+• Verify the cleanup and redirects today. Post one combined update from the guides card once both releases are live.
+Action: Approve the US and UK release and redirect checks
+Approve publication of the rebuilt US and UK sections and the agreed cleanup.
+Check production first. Publish any pending rewrites, retire the thin pages covered by the plan, apply the agreed 301 redirects, and retain the announcements.
+Open both indexes and spot-check retired URLs, redirect destinations and internal links.
+Once the guides also pass their live checks, use the combined #team-acmestaff draft on the guides card.
+Prepared by TaskBoard Brain, 20 Nov 2026, 15:30. Nothing sent, charged or changed.
