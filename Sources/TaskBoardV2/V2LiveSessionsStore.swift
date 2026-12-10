@@ -990,17 +990,21 @@ final class V2LiveSessionsStore {
     nonisolated static func isSafeMacBookRemotePath(_ rawPath: String) -> Bool {
         let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.contains(".."), !trimmed.contains("\0") else { return false }
+        let homePath = FileManager.default.homeDirectoryForCurrentUser.path
+        let brainPath = BrainConfig.current.brainHome.path
         let allowedPrefixes = [
             "~/.taskboard/sessions/",
+            "\(brainPath)/sessions/",
+            "\(homePath)/Downloads/",
+            "\(homePath)/Desktop/",
+            "\(homePath)/Documents/",
+            "\(homePath)/dev/",
+            "\(homePath)/.taskboard/sessions/",
             "/Users/alex/Downloads/",
             "/Users/alex/Desktop/",
             "/Users/alex/Documents/",
             "/Users/alex/dev/",
-            "/Users/alex/.taskboard/sessions/",
-            "/Users/alex/Downloads/",
-            "/Users/alex/Desktop/",
-            "/Users/alex/Documents/",
-            "/Users/alex/dev/"
+            "/Users/alex/.taskboard/sessions/"
         ]
         guard allowedPrefixes.contains(where: { trimmed.hasPrefix($0) }) else { return false }
         let low = trimmed.lowercased()

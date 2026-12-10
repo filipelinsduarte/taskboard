@@ -5,6 +5,7 @@ REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 USER_NAME=""
 SKIP_CONNECT_AGENTS=0
 SKIP_LAUNCH=0
+SKIP_AUTOPILOT=0
 CREATE_CERT=1
 
 while [[ $# -gt 0 ]]; do
@@ -12,9 +13,10 @@ while [[ $# -gt 0 ]]; do
         --user-name) USER_NAME="$2"; shift 2 ;;
         --skip-connect-agents) SKIP_CONNECT_AGENTS=1; shift ;;
         --skip-launch) SKIP_LAUNCH=1; shift ;;
+        --no-autopilot) SKIP_AUTOPILOT=1; shift ;;
         --no-cert) CREATE_CERT=0; shift ;;
         -h|--help)
-            echo "Usage: scripts/setup.sh [--user-name \"Your Name\"] [--skip-connect-agents] [--skip-launch] [--no-cert]"
+            echo "Usage: scripts/setup.sh [--user-name \"Your Name\"] [--skip-connect-agents] [--skip-launch] [--no-autopilot] [--no-cert]"
             exit 0
             ;;
         *) echo "Unknown flag: $1" >&2; exit 2 ;;
@@ -84,11 +86,17 @@ if [[ "$SKIP_CONNECT_AGENTS" -eq 0 ]]; then
     python3 "$REPO_DIR/scripts/connect-agents.py"
 fi
 
-# 6. Run self-tests on installed binary
+# 6. Install local background Autopilot LaunchAgent (picks up open tasks, decisions & connectors every 3m)
+if [[ "$SKIP_AUTOPILOT" -eq 0 ]]; then
+    echo "==> Installing local Autopilot background service (dev.taskboard.autopilot)..."
+    "$HOME/.local/bin/taskboard-brain" service install || true
+fi
+
+# 7. Run self-tests on installed binary
 echo "==> Running built-in TaskBoard self-tests..."
 "$HOME/Applications/TaskBoard.app/Contents/MacOS/TaskBoard" --selftest-draft-meta
 
-# 7. Launch TaskBoard
+# 8. Launch TaskBoard
 if [[ "$SKIP_LAUNCH" -eq 0 ]]; then
     echo "==> Launching TaskBoard..."
     open "$HOME/Applications/TaskBoard.app"
@@ -98,4 +106,6 @@ echo ""
 echo "Done! Next steps:"
 echo "  1. Ensure ~/.local/bin is in your PATH (export PATH=\"\$HOME/.local/bin:\$PATH\")."
 echo "  2. Open TaskBoard -> Settings -> Connections (Cmd+,) to link Gmail, Outlook, Slack, Notion, or Fireflies."
-echo "  3. Restart any open AI coding agents (Claude Code, Codex, Cursor, etc.) so they pick up the 'taskboard' MCP server."
+echo "  3. Add any other tool (Microsoft Teams, Granola, Fathom, Otter, Discord, Linear, Jira) via ~/.taskboard/config/connectors.json or ~/.taskboard/inbox/transcripts/."
+echo "  4. Check background Autopilot anytime with: taskboard-brain service status (or pause/resume via taskboard-brain autopilot pause|resume)."
+echo "  5. Restart any open AI coding agents (Claude Code, Codex, Antigravity, Cursor, etc.) so they pick up the 'taskboard' MCP server."

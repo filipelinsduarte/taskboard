@@ -119,6 +119,37 @@ def get_project(ref: str) -> dict[str, Any] | None:
     return None
 
 
+def match_project(text: str, client: str | None = None) -> dict[str, Any] | None:
+    """Match a task's title/notes/client against active projects to resolve its autonomy tier (L0-L3)."""
+    hay = f"{text or ''} {client or ''}".lower()
+    if not hay.strip():
+        return None
+    best: dict[str, Any] | None = None
+    best_score = 0
+    for proj in list_projects():
+        if proj.get("status") == "archived":
+            continue
+        score = 0
+        name = str(proj.get("name") or "").strip().lower()
+        slug = str(proj.get("slug") or "").strip().lower()
+        if name and name in hay:
+            score += 4
+        if slug and slug in hay:
+            score += 3
+        for cl in proj.get("clients") or []:
+            c = str(cl or "").strip().lower()
+            if c and c in hay:
+                score += 4
+        for kw in proj.get("keywords") or []:
+            k = str(kw or "").strip().lower()
+            if k and len(k) >= 3 and k in hay:
+                score += 1
+        if score > best_score:
+            best_score = score
+            best = proj
+    return best if best_score > 0 else None
+
+
 def create_project(
     name: str,
     summary: str = "",

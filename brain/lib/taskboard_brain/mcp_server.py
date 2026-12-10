@@ -10,7 +10,7 @@ import json
 import sys
 from typing import Any
 
-from . import __version__, agents, cli, learning, projects, sessions, tasks_db
+from . import __version__, agents, autopilot, cli, connectors, learning, projects, sessions, tasks_db
 
 PROTOCOL_VERSION = "2024-11-05"
 
@@ -256,6 +256,68 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["rule"],
         },
     },
+    {
+        "name": "inbox_ingest",
+        "description": "Ingest an incoming message, call transcript action item, or event from ANY external tool (Microsoft Teams, Slack, Discord, Granola, Fathom, Otter, Zoom, Linear, Jira, GitHub, email, webhook) with automatic deduplication and optional immediate autonomous agent dispatch.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string"},
+                "source": {"type": "string", "description": "e.g. teams, slack, granola, fathom, otter, zoom, linear, jira, email, custom"},
+                "channel": {"type": "string", "description": "e.g. Microsoft Teams, Slack, Email, Call Transcript"},
+                "external_id": {"type": "string", "description": "Stable ID for deduplication"},
+                "body": {"type": "string"},
+                "person": {"type": "string"},
+                "client": {"type": "string"},
+                "url": {"type": "string"},
+                "priority": {"type": "string", "description": "urgent | high | medium | low"},
+                "kind": {"type": "string", "description": "task | follow_up | reminder | alert"},
+                "agent": {"type": "string"},
+                "proposed_action": {"type": "string"},
+                "auto_work": {"type": "boolean", "description": "If true, immediately dispatch a background agent worker on this card"},
+            },
+            "required": ["title"],
+        },
+    },
+    {
+        "name": "autopilot_status",
+        "description": "Inspect TaskBoard's local Autopilot status (enabled/paused, active workers, daily quota, review WIP, installed AI CLIs).",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "autopilot_tick",
+        "description": "Trigger one deterministic Autopilot sweep right now (sync enabled connectors, reconcile sent emails, and dispatch eligible open tasks to background specialist workers).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "sync_connectors": {"type": "boolean"},
+                "dispatch": {"type": "boolean"},
+                "dry_run": {"type": "boolean"},
+            },
+        },
+    },
+    {
+        "name": "connectors_list",
+        "description": "List all built-in and custom tool connectors configured in ~/.taskboard/config/connectors.json.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "connectors_add",
+        "description": "Register a custom command connector for ANY external tool (Microsoft Teams, Slack, Discord, Granola, Fathom, Linear, Jira, etc.) that outputs JSON items to stdout.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "id": {"type": "string"},
+                "name": {"type": "string"},
+                "kind": {"type": "string", "description": "messaging | transcript | email | tracker | custom"},
+                "command": {"type": "array", "items": {"type": "string"}},
+                "default_agent": {"type": "string"},
+                "auto_work": {"type": "boolean"},
+                "notes": {"type": "string"},
+            },
+            "required": ["id", "name", "command"],
+        },
+    },
 ]
 
 
@@ -413,6 +475,28 @@ def _call_tool(name: str, args: dict[str, Any]) -> Any:
         )
     if name == "learning_record_rule":
         return learning.record_rule(str(args["rule"]), kind=str(args.get("category", "preference")))
+    if name == "inbox_ingest":
+        return connectors.ingest_event(args, auto_spawn=bool(args.get("auto_work", False)))
+    if name == "autopilot_status":
+        return autopilot.status()
+    if name == "autopilot_tick":
+        return autopilot.tick(
+            sync_connectors=bool(args.get("sync_connectors", True)),
+            dispatch=bool(args.get("dispatch", True)),
+            dry_run=bool(args.get("dry_run", False)),
+        )
+    if name == "connectors_list":
+        return connectors.list_connectors()
+    if name == "connectors_add":
+        return connectors.add_custom_connector(
+            str(args["id"]),
+            str(args["name"]),
+            [str(x) for x in (args.get("command") or [])],
+            kind=str(args.get("kind", "messaging")),
+            auto_work=bool(args.get("auto_work", True)),
+            default_agent=str(args.get("default_agent", "Operations & Comms")),
+            notes=str(args.get("notes", "")),
+        )
     raise ValueError(f"Unknown tool: {name}")
 
 

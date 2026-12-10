@@ -26,6 +26,8 @@ package final class GmailSender: MessageSender {
     package static let preferences = UserDefaults(suiteName: service) ?? .standard
     package static let connectedKey = "gmailConnectedAccount"
     package static let fromKey = "gmailFromAddress"
+    package static let clientSecretPathKey = "gmailClientSecretPath"
+    private static let refreshTokenAccount = "gmail-refresh-token"
 
     private let api = GmailAPI()
     private var access: (token: String, expires: Date)?
@@ -40,11 +42,48 @@ package final class GmailSender: MessageSender {
     package var cachedVerifiedAliases: [String] {
         guard let cached = cachedAliases,
               cached.generation == accountGeneration,
-              account == GmailIdentity.account,
+              let acct = account, !acct.isEmpty,
               Date().timeIntervalSince(cached.fetchedAt) < 300 else {
             return []
         }
         return GmailIdentity.choices(cached.items)
+    }
+
+    package var clientSecretPath: String? {
+        let configured = UserDefaults.standard.string(forKey: Self.clientSecretPathKey)
+            ?? Self.preferences.string(forKey: Self.clientSecretPathKey)
+        if let configured, !configured.isEmpty, FileManager.default.fileExists(atPath: (configured as NSString).expandingTildeInPath) {
+            return configured
+        }
+        let defaultSecret = BrainConfig.current.brainHome.appendingPathComponent("secrets/gmail_client_secret.json").path
+        if FileManager.default.fileExists(atPath: defaultSecret) {
+            return defaultSecret
+        }
+        let legacySecret = ("~/.config/gws/client_secret.json" as NSString).expandingTildeInPath
+        if FileManager.default.fileExists(atPath: legacySecret) {
+            return legacySecret
+        }
+        return nil
+    }
+
+    package func importClientSecret(from sourceURL: URL) throws -> String {
+        let data = try Data(contentsOf: sourceURL)
+        struct FileCheck: Decodable {
+            struct Installed: Decodable { let client_id: String; let client_secret: String }
+            let installed: Installed
+        }
+        guard let decoded = try? JSONDecoder().decode(FileCheck.self, from: data),
+              !decoded.installed.client_id.isEmpty,
+              !decoded.installed.client_secret.isEmpty else {
+            throw GmailSendingError.clientFile
+        }
+        let dest = BrainConfig.current.brainHome.appendingPathComponent("secrets/gmail_client_secret.json")
+        let dir = dest.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try data.write(to: dest, options: [.atomic])
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dest.path)
+        Self.preferences.set(dest.path, forKey: Self.clientSecretPathKey)
+        return dest.path
     }
 
     package func connect() async throws -> [GmailAlias] {
@@ -62,21 +101,27 @@ package final class GmailSender: MessageSender {
         let scopes = Set(token.scope?.split(separator: " ").map(String.init) ?? [])
         guard GmailAuthorization.scopes.isSubset(of: scopes),
               let refresh = token.refresh_token, !refresh.isEmpty else { throw GmailSendingError.consent }
-        let account = try await api.account(token: token.access_token).lowercased()
-        guard account == GmailIdentity.account else { throw GmailSendingError.wrongAccount }
+        let account = try await api.account(token: token.access_token).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard GmailRecipients.isAddress(account) else { throw GmailSendingError.wrongAccount }
         let aliases = try await api.aliases(token: token.access_token)
-        try saveRefresh(refresh)
+        try saveRefresh(refresh, account: account)
         accountGeneration += 1
         cachedAliases = (aliases, Date(), accountGeneration)
         Self.preferences.set(account, forKey: Self.connectedKey)
+        if let defaultFrom = GmailIdentity.from(aliases: aliases, selected: selectedFrom) {
+            Self.preferences.set(defaultFrom, forKey: Self.fromKey)
+        } else {
+            Self.preferences.set(account, forKey: Self.fromKey)
+        }
         remember(token)
         return aliases
     }
 
     package func disconnect() throws {
-        do {
-            try KeychainService.deleteToken(account: GmailIdentity.account, service: Self.service)
-        } catch { throw GmailSendingError.disconnected }
+        try? KeychainService.deleteToken(account: Self.refreshTokenAccount, service: Self.service)
+        if let acct = account, !acct.isEmpty {
+            try? KeychainService.deleteToken(account: acct, service: Self.service)
+        }
         accountGeneration += 1
         access = nil
         cachedAliases = nil
@@ -88,13 +133,13 @@ package final class GmailSender: MessageSender {
         if !forceRefresh,
            let cached = cachedAliases,
            cached.generation == accountGeneration,
-           account == GmailIdentity.account,
+           let acct = account, !acct.isEmpty,
            Date().timeIntervalSince(cached.fetchedAt) < 300 {
             return cached.items
         }
         let gen = accountGeneration
         let fetched = try await withAccess { try await api.aliases(token: $0) }
-        if gen == accountGeneration, account == GmailIdentity.account {
+        if gen == accountGeneration, let acct = account, !acct.isEmpty {
             cachedAliases = (fetched, Date(), gen)
         }
         return fetched
@@ -151,13 +196,16 @@ package final class GmailSender: MessageSender {
 
     private func verifiedFrom(_ requested: String) async throws -> String {
         let choices = GmailIdentity.choices(try await aliases())
-        guard choices.contains(where: { $0.caseInsensitiveCompare(GmailIdentity.preferredFrom) == .orderedSame }) else {
+        guard !choices.isEmpty else {
             throw GmailSendingError.missingAlias
         }
-        guard let selected = choices.first(where: { $0.caseInsensitiveCompare(requested) == .orderedSame }) else {
-            throw GmailSendingError.fromChanged
+        if let selected = choices.first(where: { $0.caseInsensitiveCompare(requested) == .orderedSame }) {
+            return selected
         }
-        return selected
+        if requested.isEmpty || requested.lowercased() == "user@example.com" {
+            return GmailIdentity.from(aliases: try await aliases(), selected: selectedFrom) ?? choices[0]
+        }
+        throw GmailSendingError.fromChanged
     }
 
     private func withAccess<Value>(_ read: (String) async throws -> Value) async throws -> Value {
@@ -170,32 +218,33 @@ package final class GmailSender: MessageSender {
     }
 
     private func accessToken() async throws -> String {
-        guard account == GmailIdentity.account else {
+        guard let acct = account, !acct.isEmpty else {
             access = nil
             throw GmailSendingError.disconnected
         }
         if let access, access.expires.timeIntervalSinceNow > 60 { return access.token }
         let generation = accountGeneration
-        guard let refresh = try? KeychainService.readToken(account: GmailIdentity.account, service: Self.service),
-              !refresh.isEmpty else { throw GmailSendingError.disconnected }
+        let refresh = (try? KeychainService.readToken(account: Self.refreshTokenAccount, service: Self.service))
+            ?? (try? KeychainService.readToken(account: acct, service: Self.service))
+        guard let refresh, !refresh.isEmpty else { throw GmailSendingError.disconnected }
         let token = try await api.exchange(client: loadClient(), parameters: [
             .init(name: "grant_type", value: "refresh_token"), .init(name: "refresh_token", value: refresh)
         ])
-        guard generation == accountGeneration, account == GmailIdentity.account else { throw GmailSendingError.disconnected }
-        if let rotated = token.refresh_token, !rotated.isEmpty { try saveRefresh(rotated) }
+        guard generation == accountGeneration, account == acct else { throw GmailSendingError.disconnected }
+        if let rotated = token.refresh_token, !rotated.isEmpty { try saveRefresh(rotated, account: acct) }
         remember(token)
         return token.access_token
     }
 
     private func loadClient() throws -> GmailDesktopClient {
-        let path = UserDefaults.standard.string(forKey: "gmailClientSecretPath")
-            ?? Self.preferences.string(forKey: "gmailClientSecretPath")
+        let path = UserDefaults.standard.string(forKey: Self.clientSecretPathKey)
+            ?? Self.preferences.string(forKey: Self.clientSecretPathKey)
         return try GmailDesktopClient.load(path: path)
     }
 
-    private func saveRefresh(_ refresh: String) throws {
+    private func saveRefresh(_ refresh: String, account: String) throws {
         do {
-            try KeychainService.saveToken(refresh, account: GmailIdentity.account, service: Self.service)
+            try KeychainService.saveToken(refresh, account: Self.refreshTokenAccount, service: Self.service)
         } catch { throw GmailSendingError.disconnected }
     }
 

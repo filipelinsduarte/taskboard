@@ -1,6 +1,7 @@
 #if os(macOS)
 import Foundation
 import os
+import Shared
 
 struct V2RevisionMessage: Identifiable, Equatable, Sendable {
     enum Role: String, Sendable {
@@ -420,7 +421,8 @@ actor V2RevisionService {
         now: Date = Date()
     ) async throws -> V2RevisionMessage {
         let timestampLabel = Self.localHeadingTimestamp(now)
-        let headingText = "Alex decision (\(timestampLabel))"
+        let actorName = BrainConfig.current.userName
+        let headingText = "\(actorName) decision (\(timestampLabel))"
         let paragraphs = Self.buildDecisionParagraphs(
             decision: decision,
             agent: agent,
@@ -459,7 +461,8 @@ actor V2RevisionService {
         now: Date = Date()
     ) async throws -> V2DecisionResult {
         let timestampLabel = Self.localHeadingTimestamp(now)
-        let headingText = "Alex decision (\(timestampLabel))"
+        let actorName = BrainConfig.current.userName
+        let headingText = "\(actorName) decision (\(timestampLabel))"
         let paragraphs = Self.buildDecisionParagraphs(
             decision: decision,
             agent: agent,
@@ -490,7 +493,7 @@ actor V2RevisionService {
             routeText = finalText.trimmingCharacters(in: .whitespacesAndNewlines)
         case .discard:
             routeText = finalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? "Discarded by Alex"
+                ? "Discarded by \(BrainConfig.current.userName)"
                 : finalText.trimmingCharacters(in: .whitespacesAndNewlines)
         case .revise:
             routeText = finalText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -735,11 +738,14 @@ actor V2RevisionService {
         return token
     }
 
-    // MARK: - Background Agent Routing Script (scripts/taskos-v2-route.py)
+    // MARK: - Background Agent Routing via Local/Remote TaskBoard Brain (`taskboard-brain deliver-decision`)
 
     nonisolated static var routeScriptURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("mac-menubar-widget/scripts/taskos-v2-route.py")
+        if let resolved = BrainConfig.resolveLocalBin("taskboard-brain") {
+            return URL(fileURLWithPath: resolved)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".local/bin/taskboard-brain")
     }
 
     private func runRouteScript(
@@ -752,87 +758,41 @@ actor V2RevisionService {
         questionID: String? = nil,
         answer: String? = nil
     ) async -> Bool {
-        let scriptPath = Self.routeScriptURL.path
-        guard FileManager.default.fileExists(atPath: scriptPath) else { return false }
-
-        let tempURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("taskos-v2-route-\(UUID().uuidString).txt")
-        let created = FileManager.default.createFile(
-            atPath: tempURL.path,
-            contents: Data(text.utf8),
-            attributes: [.posixPermissions: 0o600]
-        )
-        guard created else { return false }
-
-        var args = [
-            scriptPath,
-            "--decision", decision,
-            "--agent", agent.name,
-            "--kind", agent.kind.rawValue,
-            "--page-id", pageID,
-            "--title", title,
-            "--url", notionURL,
-            "--text-file", tempURL.path
+        let payload: [String: Any] = [
+            "dedupe_key": "rev-\(decision)-\(pageID.lowercased())-\(UUID().uuidString.prefix(8))",
+            "page_id": pageID.lowercased(),
+            "title": title,
+            "url": notionURL,
+            "decision": decision,
+            "decision_cli": decision,
+            "agent": agent.name,
+            "kind": agent.kind.rawValue,
+            "question_id": questionID ?? "",
+            "answer": answer ?? "",
+            "text": text
         ]
-        if let questionID, !questionID.isEmpty {
-            args.append(contentsOf: ["--question-id", questionID])
-        }
-        if let answer, !answer.isEmpty {
-            args.append(contentsOf: ["--answer", answer])
-        }
-        if let tty = agent.session?.tty, !tty.isEmpty {
-            args.append(contentsOf: ["--tty", tty])
-        }
-        if let pid = agent.session?.pid, pid > 0 {
-            args.append(contentsOf: ["--pid", String(pid)])
-        }
-        if let sessionID = agent.session?.sessionID, !sessionID.isEmpty {
-            args.append(contentsOf: ["--session-id", sessionID])
+        guard let jsonData = try? JSONSerialization.data(withJSONObject: payload) else {
+            return false
         }
 
         return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {
-                defer { try? FileManager.default.removeItem(at: tempURL) }
-                let process = Process()
-                process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
-                process.arguments = args
-                let stdout = Pipe()
-                process.standardOutput = stdout
-                process.standardError = FileHandle.nullDevice
-
-                let done = DispatchSemaphore(value: 0)
-                process.terminationHandler = { _ in done.signal() }
-
-                do {
-                    try process.run()
-                    final class DataBox: @unchecked Sendable { var data = Data() }
-                    let outBox = DataBox()
-                    let readGroup = DispatchGroup()
-                    readGroup.enter()
-                    DispatchQueue.global(qos: .utility).async {
-                        outBox.data = stdout.fileHandleForReading.readDataToEndOfFile()
-                        readGroup.leave()
-                    }
-                    if done.wait(timeout: .now() + 25.0) == .timedOut {
-                        process.terminate()
-                        _ = done.wait(timeout: .now() + 1.0)
-                        continuation.resume(returning: false)
-                        return
-                    }
-                    _ = readGroup.wait(timeout: .now() + 2.0)
-                    if process.terminationStatus == 0 {
-                        if let json = try? JSONSerialization.jsonObject(with: outBox.data) as? [String: Any],
-                           let ok = json["ok"] as? Bool {
-                            continuation.resume(returning: ok)
-                            return
-                        }
-                        continuation.resume(returning: true)
-                    } else {
-                        continuation.resume(returning: false)
-                    }
-                } catch {
+                let res = BrainTransport.runBrainBin(
+                    "taskboard-brain",
+                    args: ["deliver-decision"],
+                    stdinData: jsonData,
+                    timeoutSeconds: 25
+                )
+                guard res.ok else {
                     continuation.resume(returning: false)
+                    return
                 }
+                if let json = try? JSONSerialization.jsonObject(with: res.stdout) as? [String: Any],
+                   let ok = json["ok"] as? Bool {
+                    continuation.resume(returning: ok)
+                    return
+                }
+                continuation.resume(returning: true)
             }
         }
     }
@@ -1342,7 +1302,7 @@ actor V2RevisionService {
             role = .request
         } else if lower.hasPrefix("agent reply") || lower.hasPrefix("message from ") {
             role = .agentReply
-        } else if lower.hasPrefix("alex decision") {
+        } else if lower.hasPrefix("alex decision") || lower.hasPrefix("user decision") || lower.hasPrefix("\(BrainConfig.current.userName.lowercased()) decision") || lower.contains(" decision (") {
             role = .decision
         } else {
             return nil

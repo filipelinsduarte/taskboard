@@ -19,7 +19,8 @@ final class GmailSendingTests: XCTestCase {
         let reply = GmailReply(threadID: "thread", messageID: "<parent@example.com>", subject: "Reunião",
                                references: ["<root@example.com>"])
         let mime = mail.mime(reply: reply, at: Date(timeIntervalSince1970: 0))
-        XCTAssertTrue(mime.contains("From: Alex Rivera <alex@example.com>\r\n"))
+        XCTAssertTrue(mime.contains("From: \(mail.fromHeader)\r\n"))
+        XCTAssertTrue(mail.fromHeader.contains(GmailIdentity.preferredFrom))
         XCTAssertTrue(mime.contains("To: joao@example.com, ana@example.com\r\n"))
         XCTAssertTrue(mime.contains("Cc: luis@example.com\r\n"))
         XCTAssertTrue(mime.contains("Subject: =?UTF-8?B?UmU6IFJldW5pw6Nv?=\r\n"))
@@ -34,15 +35,15 @@ final class GmailSendingTests: XCTestCase {
         XCTAssertThrowsError(try GmailMessage(draft: broken, from: GmailIdentity.preferredFrom))
     }
 
-    func testFromSelectionRequiresVerifiedPreferredAlias() {
-        let primary = GmailAlias(sendAsEmail: GmailIdentity.account, isPrimary: true, verificationStatus: nil)
+    func testFromSelectionSupportsPrimaryAndVerifiedAliases() {
+        let primary = GmailAlias(sendAsEmail: "owner@gmail.com", isPrimary: true, verificationStatus: nil)
         let other = GmailAlias(sendAsEmail: "another@example.com", isPrimary: false, verificationStatus: "accepted")
-        let preferred = GmailAlias(sendAsEmail: GmailIdentity.preferredFrom, isPrimary: false, verificationStatus: "accepted")
-        let pending = GmailAlias(sendAsEmail: GmailIdentity.preferredFrom, isPrimary: false, verificationStatus: "pending")
-        XCTAssertNil(GmailIdentity.from(aliases: [primary, other], selected: nil))
-        XCTAssertNil(GmailIdentity.from(aliases: [primary, other, pending], selected: other.sendAsEmail))
-        XCTAssertEqual(GmailIdentity.from(aliases: [primary, other, preferred], selected: primary.sendAsEmail), preferred.sendAsEmail)
-        XCTAssertEqual(GmailIdentity.from(aliases: [primary, other, preferred], selected: other.sendAsEmail), other.sendAsEmail)
+        let pending = GmailAlias(sendAsEmail: "unverified@example.com", isPrimary: false, verificationStatus: "pending")
+        XCTAssertEqual(GmailIdentity.choices([primary, other, pending]), ["owner@gmail.com", "another@example.com"])
+        XCTAssertEqual(GmailIdentity.from(aliases: [pending], selected: nil), nil)
+        XCTAssertEqual(GmailIdentity.from(aliases: [primary, other, pending], selected: nil), primary.sendAsEmail)
+        XCTAssertEqual(GmailIdentity.from(aliases: [primary, other, pending], selected: other.sendAsEmail), other.sendAsEmail)
+        XCTAssertEqual(GmailIdentity.from(aliases: [primary, other, pending], selected: pending.sendAsEmail), primary.sendAsEmail)
     }
 
     func testOAuthPKCEAndCallbackState() throws {

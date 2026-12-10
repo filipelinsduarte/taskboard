@@ -304,7 +304,7 @@ final class V2Model {
         inboxExists: true,
         scriptExists: true,
         inboxDisplayPath: "~/.taskboard/inbox",
-        scriptDisplayPath: "~/mac-menubar-widget/scripts/taskos-v2-route.py"
+        scriptDisplayPath: "~/.local/bin/taskboard-brain"
     )
     private(set) var loaded = false
     private(set) var syncing = false

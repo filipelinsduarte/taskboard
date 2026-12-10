@@ -8,12 +8,25 @@ struct GmailDesktopClient: Decodable {
     let client_secret: String
 
     static func load(path: String?) throws -> Self {
-        let path = ((path ?? "~/.config/gws/client_secret.json") as NSString).expandingTildeInPath
-        let url = URL(fileURLWithPath: path)
-        guard let data = try? Data(contentsOf: url),
-              let client = try? JSONDecoder().decode(File.self, from: data).installed,
-              !client.client_id.isEmpty, !client.client_secret.isEmpty else { throw GmailSendingError.clientFile }
-        return client
+        var candidates: [String] = []
+        if let path, !path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            candidates.append((path as NSString).expandingTildeInPath)
+        }
+        #if os(macOS)
+        candidates.append(BrainConfig.current.brainHome.appendingPathComponent("secrets/gmail_client_secret.json").path)
+        #endif
+        candidates.append(("~/.taskboard/secrets/gmail_client_secret.json" as NSString).expandingTildeInPath)
+        candidates.append(("~/.config/gws/client_secret.json" as NSString).expandingTildeInPath)
+
+        for candidate in candidates {
+            let url = URL(fileURLWithPath: candidate)
+            if let data = try? Data(contentsOf: url),
+               let client = try? JSONDecoder().decode(File.self, from: data).installed,
+               !client.client_id.isEmpty, !client.client_secret.isEmpty {
+                return client
+            }
+        }
+        throw GmailSendingError.clientFile
     }
 
     private struct File: Decodable { let installed: GmailDesktopClient }
@@ -37,13 +50,17 @@ struct GmailAuthorization {
     func consentURL(clientID: String) -> URL {
         var url = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
         let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).gmailBase64URL
-        url.queryItems = [
+        var items: [URLQueryItem] = [
             .init(name: "client_id", value: clientID), .init(name: "redirect_uri", value: redirect),
             .init(name: "response_type", value: "code"), .init(name: "scope", value: Self.scopes.sorted().joined(separator: " ")),
             .init(name: "code_challenge", value: challenge), .init(name: "code_challenge_method", value: "S256"),
             .init(name: "state", value: state), .init(name: "access_type", value: "offline"),
-            .init(name: "prompt", value: "consent"), .init(name: "login_hint", value: GmailIdentity.account)
+            .init(name: "prompt", value: "consent")
         ]
+        if let hint = GmailIdentity.connectedAccount, !hint.isEmpty {
+            items.append(.init(name: "login_hint", value: hint))
+        }
+        url.queryItems = items
         return url.url!
     }
 

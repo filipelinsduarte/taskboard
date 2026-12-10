@@ -1043,10 +1043,10 @@ struct V2ConnectionsSheet: View {
                 // Gmail card
                 V2ConnectionGridCard(
                     title: "Gmail",
-                    subtitle: gmailAccount ?? "Connect your account to send approved email drafts",
+                    subtitle: gmailAccount ?? "Connect your Google account to send approved email drafts",
                     level: gmailAccount != nil ? .ok : .broken,
                     badgeLabel: gmailAccount != nil ? "Connected" : "Not connected",
-                    detailHint: "alex@example.com",
+                    detailHint: gmailAccount ?? "OAuth Desktop JSON",
                     icon: {
                         V2SourceIconView(.gmail, size: 20)
                     },
@@ -1060,10 +1060,10 @@ struct V2ConnectionsSheet: View {
                 // Outlook (Microsoft 365) card
                 V2ConnectionGridCard(
                     title: "Outlook (Microsoft 365)",
-                    subtitle: outlookAccount ?? "Connect team@example.com for inbox, send & agents",
+                    subtitle: outlookAccount ?? "Connect Microsoft 365 or Outlook.com for inbox & sending",
                     level: outlookAccount != nil ? .ok : .attention,
                     badgeLabel: outlookAccount != nil ? "Connected" : "Not connected",
-                    detailHint: outlookAccount != nil ? "Read + send + Brain host sync" : "team@example.com",
+                    detailHint: outlookAccount ?? "Microsoft Graph OAuth",
                     icon: {
                         Image(systemName: "envelope.badge.fill")
                             .font(.system(size: 19, weight: .semibold))
@@ -1452,7 +1452,7 @@ struct V2ConnectionsSheet: View {
                         .foregroundStyle(V2Theme.textPrimary)
                         .textSelection(.enabled)
                 } else {
-                    Text("Sign in with any Microsoft 365 or Outlook.com account (such as team@example.com) to read inbox context and send replies straight from TaskBoard.")
+                    Text("Sign in with any Microsoft 365 or Outlook.com account to read inbox context and send replies straight from TaskBoard.")
                         .font(.system(size: 12.5))
                         .foregroundStyle(V2Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1946,7 +1946,7 @@ struct V2ConnectionsSheet: View {
                 .lineSpacing(2.5)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text("Autonomous sweep runs every 10 minutes: new clear tasks from Fireflies, Slack, or Notion are picked up automatically, executed safely (draft-only), and placed in Agent review.")
+            Text("Autonomous Autopilot runs in the background every 3 minutes: new tasks from email, Slack, Microsoft Teams, call transcripts, or custom connectors are picked up automatically, executed safely (drafts-only), and placed in Agent review.")
                 .font(V2Theme.meta)
                 .foregroundStyle(V2Theme.textSecondary)
                 .lineSpacing(2.5)

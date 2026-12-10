@@ -6,17 +6,17 @@ package enum GmailSendingError: LocalizedError {
 
     package var errorDescription: String? {
         switch self {
-        case .clientFile: return "The Google Desktop OAuth client file could not be read. Check gmailClientSecretPath in Settings defaults."
+        case .clientFile: return "The Google Desktop OAuth client JSON file could not be read. Import your client_secret.json in Settings -> Connections -> Gmail."
         case .callback: return "The Google sign-in callback did not arrive. Try Connect Gmail again."
         case .consent: return "Google did not grant both Gmail permissions. Reconnect and allow sending and read access."
         case .browser: return "The default browser could not open Google sign-in."
-        case .wrongAccount: return "Connect alex@example.com to use email sending."
+        case .wrongAccount: return "Could not read a valid email address from the connected Google account."
         case .disconnected: return "Connect Gmail again in Settings."
-        case .missingAlias: return "Add and verify alex@example.com in Gmail’s Send mail as settings before sending."
+        case .missingAlias: return "No verified Send-As email address was found in this Gmail account."
         case .fromChanged: return "The selected From address changed. Close and review the email again."
         case .invalidDraft: return "Check the draft’s To, Cc, Bcc, Subject, and body before sending."
         case .duplicate: return "This email was already sent or a send is pending. Check Gmail Sent before trying again."
-        case .apiDisabled: return "Enable the Gmail API in the acmeanalytics-gws Google Cloud project, then try again."
+        case .apiDisabled: return "Enable the Gmail API in your Google Cloud project, then try again."
         case .permission: return "Google denied Gmail access. Check the account’s permissions and reconnect Gmail."
         case .unavailable: return "Gmail is temporarily unavailable. Try again."
         case let .rejected(status): return "Gmail rejected the request (HTTP \(status))."
@@ -33,23 +33,54 @@ package struct GmailAlias: Decodable, Equatable {
 }
 
 package enum GmailIdentity {
-    package static let account = "alex@example.com"
-    package static let preferredFrom = "alex@example.com"
+    private static let defaults = UserDefaults(suiteName: "dev.taskboard.gmail") ?? .standard
+
+    package static var connectedAccount: String? {
+        let raw = defaults.string(forKey: "gmailConnectedAccount")?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (raw?.isEmpty == false) ? raw : nil
+    }
+
+    package static var account: String {
+        connectedAccount ?? "user@example.com"
+    }
+
+    package static var preferredFrom: String {
+        let selected = defaults.string(forKey: "gmailFromAddress")?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let selected, !selected.isEmpty { return selected }
+        return account
+    }
 
     package static func choices(_ aliases: [GmailAlias]) -> [String] {
-        aliases.filter {
-            $0.isPrimary != true && $0.verificationStatus == "accepted"
-                && GmailRecipients.isAddress($0.sendAsEmail)
-                && !$0.sendAsEmail.lowercased().hasSuffix("@gmail.com")
-        }.map(\.sendAsEmail).sorted()
+        var seen = Set<String>()
+        var primary: [String] = []
+        var secondary: [String] = []
+        for alias in aliases {
+            let addr = alias.sendAsEmail.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard GmailRecipients.isAddress(addr) else { continue }
+            let verified = (alias.isPrimary == true) || (alias.verificationStatus == "accepted")
+            guard verified else { continue }
+            let key = addr.lowercased()
+            guard seen.insert(key).inserted else { continue }
+            if alias.isPrimary == true {
+                primary.append(addr)
+            } else {
+                secondary.append(addr)
+            }
+        }
+        return primary.sorted() + secondary.sorted()
     }
 
     package static func from(aliases: [GmailAlias], selected: String?) -> String? {
         let choices = choices(aliases)
-        guard let preferred = choices.first(where: { $0.caseInsensitiveCompare(preferredFrom) == .orderedSame }) else {
-            return nil
+        guard !choices.isEmpty else { return nil }
+        if let selected,
+           let matched = choices.first(where: { $0.caseInsensitiveCompare(selected) == .orderedSame }) {
+            return matched
         }
-        return choices.first { $0.caseInsensitiveCompare(selected ?? "") == .orderedSame } ?? preferred
+        if let preferred = choices.first(where: { $0.caseInsensitiveCompare(preferredFrom) == .orderedSame }) {
+            return preferred
+        }
+        return choices.first
     }
 }
 
@@ -167,7 +198,19 @@ package struct GmailMessage {
         return value
     }
 
-    package var fromHeader: String { "Alex Rivera <\(from)>" }
+    package var fromHeader: String {
+        #if os(macOS)
+        let rawName = BrainConfig.current.userName
+            .replacingOccurrences(of: "\"", with: "")
+            .replacingOccurrences(of: "\r", with: "")
+            .replacingOccurrences(of: "\n", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if !rawName.isEmpty && rawName.lowercased() != "user" {
+            return "\(rawName) <\(from)>"
+        }
+        #endif
+        return from
+    }
 
     func mime(reply: GmailReply?, at date: Date) -> String {
         let dateFormatter = DateFormatter()

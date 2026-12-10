@@ -512,59 +512,44 @@ final class V2LearningStore {
     }
 
     nonisolated private static func generateLocalQuizQuestions(existingQuestions: String) -> [V2LearningQuestion] {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let claude = ["\(home)/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
-            .first(where: { FileManager.default.isExecutableFile(atPath: $0) })
-        guard let claude else { return [] }
+        let userName = BrainConfig.current.userName
+        let profilePath = BrainConfig.current.brainHome.appendingPathComponent("memory/profile.md")
+        let profileSnippet = ((try? String(contentsOf: profilePath, encoding: .utf8)) ?? "").prefix(900)
+        let today = ISO8601DateFormatter().string(from: Date())
 
         let prompt = """
-        Generate 3 sharp, practical multiple-choice preference quiz questions for Alex Rivera (founder of Acme Analytics SaaS, ~$20.2K MRR Reddit marketing, and SEO clients Summit Retreats, Northstar, Meridian Metals, AcmeStaff).
-        Goal: help his 11 AI agents better understand how he thinks, prioritizes, communicates, and makes design/product/sales calls.
+        Generate 3 sharp, practical multiple-choice preference quiz questions for \(userName).
+        User context:
+        \(profileSnippet)
+        Goal: help \(userName)'s AI specialist agents better understand how \(userName) thinks, prioritizes, communicates, and makes product/engineering/ops decisions.
         Avoid repeating: \(String(existingQuestions.prefix(1200)))
-        Zero em dashes. Always write "Acme Analytics".
+        Zero em dashes. Keep questions concise and directly actionable for autonomous agents.
         Return ONLY a valid JSON array of 3 objects matching this exact schema:
         [
           {
             "id": "local-q-<6chars>",
-            "category": "Client Strategy | Design & Craft | Sales & Growth | Product & Acme Analytics | Autonomy",
+            "category": "Workflow | Writing Voice | Product & Strategy | Engineering | Autonomy",
             "kind": "multiple_choice",
             "source_agent": "Chief of Staff",
-            "source_task": "Overnight Calibration",
+            "source_task": "Brain Calibration",
             "question": "Concise practical question?",
-            "why_it_matters": "1 sentence on how all 11 agents will apply this.",
+            "why_it_matters": "1 sentence on how all agents will apply this.",
             "options": ["Option 1", "Option 2", "Option 3"],
             "allow_custom": true,
             "status": "pending",
-            "created": "2026-11-24T23:58:00Z"
+            "created": "\(today)"
           }
         ]
         """
 
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: claude)
-        proc.arguments = ["-p", prompt, "--tools", "", "--output-format", "text"]
-        let pipe = Pipe()
-        proc.standardInput = FileHandle.nullDevice
-        proc.standardOutput = pipe
-        proc.standardError = FileHandle.nullDevice
-        let done = DispatchSemaphore(value: 0)
-        proc.terminationHandler = { _ in done.signal() }
-        do { try proc.run() } catch { return [] }
-
-        final class Box: @unchecked Sendable { var data = Data() }
-        let box = Box()
-        let grp = DispatchGroup()
-        grp.enter()
-        DispatchQueue.global(qos: .utility).async {
-            box.data = pipe.fileHandleForReading.readDataToEndOfFile()
-            grp.leave()
-        }
-        if done.wait(timeout: .now() + 45) == .timedOut {
-            proc.terminate()
-            return []
-        }
-        _ = grp.wait(timeout: .now() + 2)
-        guard let raw = String(data: box.data, encoding: .utf8),
+        let res = BrainTransport.runBrainBin(
+            "taskboard-chat-stdin",
+            args: ["fast", "45"],
+            stdinData: Data(prompt.utf8),
+            timeoutSeconds: 50
+        )
+        guard res.ok,
+              let raw = String(data: res.stdout, encoding: .utf8),
               let start = raw.firstIndex(of: "["),
               let end = raw.lastIndex(of: "]"),
               start <= end else { return [] }

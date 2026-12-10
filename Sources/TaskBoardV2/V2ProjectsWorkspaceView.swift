@@ -425,7 +425,7 @@ struct V2ProjectsWorkspaceView: View {
                 quickActionRow(
                     icon: "hand.raised.fill",
                     title: "What needs my decision first?",
-                    subtitle: "Rank urgent approvals and blockers waiting on Alex"
+                    subtitle: "Rank urgent approvals and blockers waiting on you"
                 ) {
                     chatStore.send(
                         to: project,
@@ -1220,7 +1220,7 @@ struct V2ProjectsWorkspaceView: View {
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(V2Theme.border, lineWidth: 1))
 
                 HStack(spacing: 8) {
-                    TextField("Needs Alex / blocker (optional)", text: $checkinNeedsInput)
+                    TextField("Needs your decision / blocker (optional)", text: $checkinNeedsInput)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12))
                         .padding(.horizontal, 10)
@@ -1273,7 +1273,7 @@ struct V2ProjectsWorkspaceView: View {
                                         .font(.system(size: 10))
                                         .foregroundStyle(V2Theme.revisionOrange)
                                         .padding(.top, 2)
-                                    Text("Needs Alex: \(chk.needsUser)")
+                                    Text("Needs you: \(chk.needsUser)")
                                         .font(.system(size: 11.5, weight: .medium))
                                         .foregroundStyle(V2Theme.revisionOrange)
                                 }
@@ -1772,7 +1772,7 @@ struct V2ProjectsWorkspaceView: View {
                             Text("Linked local repos / project folders (comma-separated)")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(V2Theme.textSecondary)
-                            TextField("~/dev/offer-and-codes, ~/mac-menubar-widget", text: $reposInput)
+                            TextField("~/dev/my-app, ~/Projects/website", text: $reposInput)
                                 .textFieldStyle(.plain)
                                 .font(.system(size: 12))
                                 .padding(.horizontal, 9)
@@ -1827,7 +1827,7 @@ struct V2ProjectsWorkspaceView: View {
             Text("Start Your Projects & Goals OS")
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(V2Theme.textPrimary)
-            Text("Organize Acme Analytics, Client Work, Metrics Hub, and Promo Kit with per-project autonomy levels and agent accountability.")
+            Text("Organize your products, client work, and side projects with per-project L0-L3 autonomy levels and agent accountability.")
                 .font(.system(size: 13))
                 .foregroundStyle(V2Theme.textSecondary)
                 .multilineTextAlignment(.center)

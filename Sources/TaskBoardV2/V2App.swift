@@ -260,12 +260,11 @@ struct TaskBoardV2App: App {
                 do {
                     let rawAliases = try await GmailSender.shared.aliases(forceRefresh: true)
                     let verified = GmailIdentity.choices(rawAliases)
-                    let hasPreferred = verified.contains { $0.caseInsensitiveCompare(GmailIdentity.preferredFrom) == .orderedSame }
-                    if hasPreferred {
+                    if !verified.isEmpty {
                         print("PASS: Gmail direct-send ready (account=\(acct), verified_aliases=\(verified))")
                         box.code = 0
                     } else {
-                        print("FAIL: Preferred alias \(GmailIdentity.preferredFrom) not verified (found=\(verified))")
+                        print("FAIL: No verified Gmail Send-As address found (found=\(verified))")
                     }
                 } catch {
                     print("FAIL: GmailSender.shared.aliases error: \(error.localizedDescription)")

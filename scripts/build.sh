@@ -67,7 +67,7 @@ for bin_file in "$REPO_DIR"/brain/bin/*; do
     ln -sf "$bin_file" "$BRAIN_HOME/bin/$name"
 done
 
-# Install local activity reconciler script where TaskBoard expects it
+# Install local activity reconciler & auto-dispatch shims where TaskBoard expects them
 mkdir -p "$SUPPORT_DIR"
 cat > "$SUPPORT_DIR/taskos-reconcile.py" <<EOF
 #!/usr/bin/env python3
@@ -77,6 +77,26 @@ from taskboard_brain.reconcile import main
 raise SystemExit(main())
 EOF
 chmod +x "$SUPPORT_DIR/taskos-reconcile.py"
+
+cat > "$SUPPORT_DIR/taskos-autodispatch.py" <<EOF
+#!/usr/bin/env python3
+import argparse
+import json
+import sys
+sys.path.insert(0, "$REPO_DIR/brain/lib")
+from taskboard_brain import autopilot
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--sync-fireflies", action="store_true")
+parser.add_argument("--dispatch-now", action="store_true")
+ns, _ = parser.parse_known_args()
+sync = ns.sync_fireflies or not ns.dispatch_now
+dispatch = ns.dispatch_now or not ns.sync_fireflies
+res = autopilot.tick(sync_connectors=sync, dispatch=dispatch)
+print(res.get("summary") or json.dumps(res, ensure_ascii=False))
+raise SystemExit(0 if res.get("ok", True) else 1)
+EOF
+chmod +x "$SUPPORT_DIR/taskos-autodispatch.py"
 
 echo ""
 echo "Installed:"

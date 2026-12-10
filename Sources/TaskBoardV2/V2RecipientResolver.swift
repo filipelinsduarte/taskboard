@@ -659,18 +659,19 @@ final class V2RecipientResolver {
     }
 }
 
-/// Builds the browser link for a Gmail conversation. Uses the connected Gmail account
-/// (the mailbox the thread ids come from), falling back to alex@example.com.
+/// Builds the browser link for a Gmail conversation using the connected Gmail account if set.
 enum V2GmailThreadLink {
-    static var authUser: String {
+    static var authUser: String? {
         let connected = UserDefaults(suiteName: "dev.taskboard.gmail")?.string(forKey: "gmailConnectedAccount")?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return connected.isEmpty ? "alex@example.com" : connected
+        return connected.isEmpty ? nil : connected
     }
 
     static func url(threadID: String?, subject: String?, recipient: String?) -> URL? {
         var components = URLComponents(string: "https://mail.google.com/mail/u/")
-        components?.queryItems = [URLQueryItem(name: "authuser", value: authUser)]
+        if let authUser {
+            components?.queryItems = [URLQueryItem(name: "authuser", value: authUser)]
+        }
         let tid = threadID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !tid.isEmpty, tid != "-" {
             components?.fragment = "all/" + tid

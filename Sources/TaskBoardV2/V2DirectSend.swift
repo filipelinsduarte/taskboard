@@ -213,7 +213,7 @@ final class V2DirectSendController {
                 aliases = mergedAliases(gmailAliases: verified)
                 allOwnAliasEmails.append(contentsOf: rawAliases.map(\.sendAsEmail))
 
-                if !verified.contains(where: { $0.caseInsensitiveCompare(GmailIdentity.preferredFrom) == .orderedSame }) && !OutlookSender.shared.isConnected {
+                if verified.isEmpty && !OutlookSender.shared.isConnected {
                     senderError = V2PlainText.friendlyError(GmailSendingError.missingAlias)
                 }
             } catch {
@@ -382,7 +382,7 @@ final class V2DirectSendController {
                     guard activeTaskID == expectedTaskID else { return }
                     let verified = GmailIdentity.choices(rawAliases)
                     aliases = verified
-                    guard verified.contains(where: { $0.caseInsensitiveCompare(GmailIdentity.preferredFrom) == .orderedSame }) else {
+                    guard !verified.isEmpty else {
                         senderError = V2PlainText.friendlyError(GmailSendingError.missingAlias)
                         prepareError = senderError
                         return

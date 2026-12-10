@@ -2058,7 +2058,7 @@ actor V2GeminiChatService {
         }
         if !history.isEmpty {
             let convo = history.suffix(10).map { msg in
-                "\(msg.isUser ? "Alex" : "Project Architect"): \(msg.text)"
+                "\(msg.isUser ? BrainConfig.current.userName : "Project Architect"): \(msg.text)"
             }.joined(separator: "\n\n")
             parts.append("## Conversation So Far\n\(convo)")
         }
@@ -2109,8 +2109,8 @@ actor V2GeminiChatService {
         let resolvedModelSlug = chatModel?.resolvedCLIModel(for: effort) ?? ""
         let effortArg = effort?.rawValue ?? ""
 
-        // When the user explicitly selects a Gemini model, run local authenticated `agy` directly
-        // on this machine so every Gemini model in the picker is genuinely active and executes real Gemini.
+        // When the user explicitly selects a Gemini model, try local authenticated `agy` first,
+        // and cleanly fall back to `taskboard-chat-stdin` (which supports gemini CLI / other CLIs) if agy fails.
         if let chatModel, chatModel.provider == .gemini, let agyPath = resolveAgyPath() {
             let workDir = chatsDirectoryURL().appendingPathComponent("work", isDirectory: true)
             try? FileManager.default.createDirectory(
@@ -2136,7 +2136,7 @@ actor V2GeminiChatService {
                     timedOut: true
                 )
             }
-            return geminiResult
+            // Fall through to taskboard-chat-stdin so Gemini CLI or default CLI can still reply
         }
 
         let runnerArgs: [String] = {

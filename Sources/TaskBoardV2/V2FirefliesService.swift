@@ -2,6 +2,7 @@
 import Foundation
 import Observation
 import OSLog
+import Shared
 
 /// Direct Fireflies.ai GraphQL connection for TaskBoard v2.
 /// Reads/stores the API key in macOS Keychain (`dev.taskboard.fireflies` / `api-key`)
@@ -176,14 +177,30 @@ final class V2FirefliesService {
         errorMessage = nil
         defer { syncing = false }
 
-        let scriptPath = Self.autoDispatchScriptPath.path
-        let args = dispatchAgents
-            ? [scriptPath, "--sync-fireflies", "--dispatch-now"]
-            : [scriptPath, "--sync-fireflies"]
-
         let output: (Int32, String) = await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(returning: Self.runPythonScriptSync(scriptPath: scriptPath, args: args, timeoutSeconds: 60))
+                let tickArgs = dispatchAgents ? ["autopilot", "tick"] : ["autopilot", "tick", "--sync-only"]
+                let res = BrainTransport.runBrainBin("taskboard-brain", args: tickArgs, stdinData: nil, timeoutSeconds: 60)
+                if res.ok {
+                    if let json = try? JSONSerialization.jsonObject(with: res.stdout) as? [String: Any],
+                       let summary = json["summary"] as? String, !summary.isEmpty {
+                        continuation.resume(returning: (0, summary))
+                        return
+                    }
+                    let txt = res.stdoutText
+                    continuation.resume(returning: (0, txt.isEmpty ? "Synced connectors and ran autonomous dispatch." : txt))
+                    return
+                }
+                let scriptPath = Self.autoDispatchScriptPath.path
+                if FileManager.default.fileExists(atPath: scriptPath) {
+                    let args = dispatchAgents
+                        ? [scriptPath, "--sync-fireflies", "--dispatch-now"]
+                        : [scriptPath, "--sync-fireflies"]
+                    continuation.resume(returning: Self.runPythonScriptSync(scriptPath: scriptPath, args: args, timeoutSeconds: 60))
+                    return
+                }
+                let errMsg = res.launchError ?? (res.stderrText.isEmpty ? "Autopilot exited with status \(res.exitCode)." : res.stderrText)
+                continuation.resume(returning: (res.exitCode, errMsg))
             }
         }
 

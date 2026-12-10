@@ -1325,7 +1325,7 @@ struct V2DetailOverlay: View {
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(V2Theme.borderStrong, lineWidth: 1))
 
                     if let ts = entry.timestampLabel {
-                        Text("Alex · \(ts)")
+                        Text("\(BrainConfig.current.userName) · \(ts)")
                             .font(V2Theme.micro)
                             .foregroundStyle(V2Theme.textTertiary)
                             .padding(.trailing, 4)
@@ -2841,7 +2841,7 @@ struct V2DetailOverlay: View {
                         agent: agent,
                         title: item.title,
                         notionURL: notionURL,
-                        finalText: "Discarded by Alex"
+                        finalText: "Discarded by \(BrainConfig.current.userName)"
                     )
                     _ = model.archive(item)
                     guard currentItemID == targetID else { return }
@@ -2863,7 +2863,7 @@ struct V2DetailOverlay: View {
                         agent: agent,
                         taskID: item.id,
                         title: item.title,
-                        text: "Discarded by Alex"
+                        text: "Discarded by \(BrainConfig.current.userName)"
                     )
                     guard currentItemID == targetID else { return }
                     submittingDecision = false
@@ -2955,7 +2955,7 @@ struct V2DetailOverlay: View {
             return f.string(from: $0)
         }
         let threadSummary = messages.suffix(6).map { msg -> String in
-            let who = msg.role == .agentReply ? "Agent" : "Alex"
+            let who = msg.role == .agentReply ? "Agent" : BrainConfig.current.userName
             return "[\(who)] \(msg.bodyText)"
         }.joined(separator: "\n\n")
 
@@ -2979,7 +2979,7 @@ struct V2DetailOverlay: View {
         return all.suffix(12).compactMap { entry -> String? in
             switch entry.kind {
             case let .alexDecision(_, text):
-                return text.isEmpty ? nil : "Alex: \(text)"
+                return text.isEmpty ? nil : "\(BrainConfig.current.userName): \(text)"
             case let .agentMessage(agentName, text):
                 return text.isEmpty ? nil : "\(agentName): \(text)"
             case let .agentQuestion(q):

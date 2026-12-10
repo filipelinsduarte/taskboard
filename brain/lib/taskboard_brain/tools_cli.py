@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 
-from . import agents, projects, sessions, tasks_db
+from . import agents, connectors, projects, sessions, tasks_db
 
 
 def _print(obj: object) -> None:
@@ -80,6 +80,24 @@ def main(argv: list[str] | None = None) -> int:
     p_ag = sub.add_parser("agents")
     ag_sub = p_ag.add_subparsers(dest="action", required=True)
     ag_sub.add_parser("list")
+
+    # inbox / universal event ingest group (Teams, Slack, Discord, Granola, Fathom, Otter, webhooks, etc.)
+    p_in = sub.add_parser("inbox")
+    in_sub = p_in.add_subparsers(dest="action", required=True)
+    p_ing = in_sub.add_parser("ingest")
+    p_ing.add_argument("--title", required=True)
+    p_ing.add_argument("--source", default="custom")
+    p_ing.add_argument("--channel", default="")
+    p_ing.add_argument("--external-id", default="")
+    p_ing.add_argument("--body", default="")
+    p_ing.add_argument("--person", default="")
+    p_ing.add_argument("--client", default="")
+    p_ing.add_argument("--url", default="")
+    p_ing.add_argument("--priority", default="")
+    p_ing.add_argument("--kind", default="task")
+    p_ing.add_argument("--agent", default="")
+    p_ing.add_argument("--draft", default="")
+    p_ing.add_argument("--auto-work", action="store_true")
 
     # macbook / local bridge group
     p_mb = sub.add_parser("macbook")
@@ -181,6 +199,29 @@ def main(argv: list[str] | None = None) -> int:
         if ns.action == "list":
             _print({"ok": True, "agents": agents.list_agents()})
             return 0
+
+    if ns.group == "inbox":
+        if ns.action == "ingest":
+            res = connectors.ingest_event(
+                {
+                    "title": ns.title,
+                    "source": ns.source,
+                    "channel": ns.channel or ns.source,
+                    "external_id": ns.external_id,
+                    "body": ns.body,
+                    "person": ns.person,
+                    "client": ns.client,
+                    "url": ns.url,
+                    "priority": ns.priority,
+                    "kind": ns.kind,
+                    "agent": ns.agent,
+                    "proposed_action": ns.draft,
+                    "auto_work": ns.auto_work,
+                },
+                auto_spawn=ns.auto_work,
+            )
+            _print(res)
+            return 0 if res.get("ok") else 1
 
     if ns.group == "macbook":
         if ns.action == "send-file":

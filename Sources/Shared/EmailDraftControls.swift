@@ -269,7 +269,7 @@ struct EmailDraftCard<Settings: View>: View {
                 try Task.checkCancellation()
                 reply = resolved
             }
-            if !verified.contains(where: { $0.caseInsensitiveCompare(GmailIdentity.preferredFrom) == .orderedSame }) {
+            if verified.isEmpty {
                 senderError = GmailSendingError.missingAlias.localizedDescription
             }
         } catch {

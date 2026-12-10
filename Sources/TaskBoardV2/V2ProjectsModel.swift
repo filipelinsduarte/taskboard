@@ -59,7 +59,7 @@ enum V2ProjectAutonomyLevel: String, CaseIterable, Codable, Identifiable, Hashab
     var capabilities: [String] {
         switch self {
         case .l0:
-            return ["Track goals & deadlines", "Proactive accountability nudges", "Wait for Alex before drafting or coding"]
+            return ["Track goals & deadlines", "Proactive accountability nudges", "Wait for your OK before drafting or coding"]
         case .l1:
             return ["Proactive research & task breakdowns", "Queue email/Slack/plan drafts in Agent review", "Hard stop before external sends or merges"]
         case .l2:

@@ -6,7 +6,8 @@ Supports:
   - OpenAI Codex (~/.codex/config.toml MCP + notify hook)
   - Cursor (~/.cursor/mcp.json MCP)
   - Windsurf (~/.codeium/windsurf/mcp_config.json MCP)
-  - Gemini CLI / Antigravity (~/.gemini/settings.json MCP)
+  - Antigravity (~/.gemini/config/mcp_config.json MCP)
+  - Gemini CLI (~/.gemini/settings.json MCP)
   - OpenCode (~/.config/opencode/opencode.json MCP)
   - Ollama (detects local models)
 
@@ -64,7 +65,7 @@ def which_any(names: list[str]) -> str | None:
 
 
 def backup_file(path: Path) -> Path | None:
-    if not path.exists():
+    if not safe_exists(path):
         return None
     stamp = time.strftime("%Y%m%d-%H%M%S")
     dst = path.parent / f"{path.name}.bak-{stamp}"
@@ -80,7 +81,7 @@ def write_json_atomic(path: Path, data: Any) -> None:
 
 
 def read_json_dict(path: Path) -> dict[str, Any]:
-    if not path.exists():
+    if not safe_exists(path):
         return {}
     try:
         obj = json.loads(path.read_text(encoding="utf-8"))
@@ -146,7 +147,10 @@ def connect_codex(mcp_bin: str, dry_run: bool) -> dict[str, Any]:
         return {"agent": "codex", "detected": False, "action": "skipped (not installed)"}
 
     cfg_path = HOME / ".codex" / "config.toml"
-    existing = cfg_path.read_text(encoding="utf-8") if cfg_path.exists() else ""
+    try:
+        existing = cfg_path.read_text(encoding="utf-8") if safe_exists(cfg_path) else ""
+    except OSError:
+        existing = ""
     block_header = "[mcp_servers.taskboard]"
     if block_header not in existing:
         addition = f'\n{block_header}\ncommand = "{mcp_bin}"\nargs = []\n'
@@ -225,7 +229,7 @@ def detect_ollama() -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Connect installed AI coding agents to TaskBoard via MCP and hooks.")
     parser.add_argument("--dry-run", action="store_true", help="Inspect installed agents without modifying config files")
-    parser.add_argument("--only", nargs="*", default=None, help="Limit to specific agents: claude codex cursor windsurf gemini opencode ollama")
+    parser.add_argument("--only", nargs="*", default=None, help="Limit to specific agents: claude codex cursor windsurf antigravity gemini opencode ollama")
     args = parser.parse_args()
 
     mcp_bin = resolve_bin("taskboard-mcp")
@@ -255,12 +259,21 @@ def main() -> int:
             mcp_bin,
             args.dry_run,
         ))
+    if allow is None or "antigravity" in allow or "agy" in allow:
+        results.append(connect_json_mcp_client(
+            "antigravity",
+            HOME / ".gemini" / "config" / "mcp_config.json",
+            [HOME / ".gemini" / "antigravity-cli", HOME / ".gemini" / "config"],
+            ["agy"],
+            mcp_bin,
+            args.dry_run,
+        ))
     if allow is None or "gemini" in allow:
         results.append(connect_json_mcp_client(
             "gemini",
             HOME / ".gemini" / "settings.json",
             [HOME / ".gemini"],
-            ["gemini", "agy"],
+            ["gemini"],
             mcp_bin,
             args.dry_run,
         ))

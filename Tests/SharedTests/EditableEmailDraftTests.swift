@@ -25,8 +25,9 @@ final class EditableEmailDraftTests: XCTestCase {
         let input = "\"Silva, Ana\" <ana+test@example.com>, invalid, j..s@example.com; x@-example.com"
         let tokens = GmailRecipients.tokens(in: input)
         XCTAssertEqual(tokens.map { (try? GmailRecipients.parse($0)) != nil }, [true, false, false, false])
-        let gmail = GmailAlias(sendAsEmail: "other@GMAIL.COM", isPrimary: false, verificationStatus: "accepted")
-        XCTAssertEqual(GmailIdentity.choices([gmail]), [])
+        let acceptedGmail = GmailAlias(sendAsEmail: "other@GMAIL.COM", isPrimary: false, verificationStatus: "accepted")
+        let pendingAlias = GmailAlias(sendAsEmail: "pending@example.com", isPrimary: false, verificationStatus: "pending")
+        XCTAssertEqual(GmailIdentity.choices([acceptedGmail, pendingAlias]), ["other@GMAIL.COM"])
         XCTAssertThrowsError(try GmailRecipients.parse("good@example.com\r\nBcc: bad@example.com"))
     }
 
@@ -100,7 +101,7 @@ final class EditableEmailDraftTests: XCTestCase {
         let link = try XCTUnwrap(GmailDraftLink(url: XCTUnwrap(URL(string: "https://mail.google.com/mail/u/0/#inbox/abc"))))
         let metadata = try await api.draftMetadata(for: link, token: "fixture")
         var draft = try XCTUnwrap(EmailDraft.parse("Olá, João!", linked: true))
-        draft = draft.prefilled(from: metadata, ownAddresses: [GmailIdentity.preferredFrom])
+        draft = draft.prefilled(from: metadata, ownAddresses: ["alex@example.com", GmailIdentity.preferredFrom])
         XCTAssertEqual(draft.to, "joao@example.com")
         XCTAssertEqual(draft.cc, "ana@example.com")
         XCTAssertEqual(draft.subject, "Re: Reunião")

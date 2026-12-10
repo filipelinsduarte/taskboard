@@ -118,8 +118,8 @@ STARTER_AGENTS: list[dict[str, Any]] = [
         "platform": "TaskBoard Brain",
         "role": "Monitors follow-ups, prepares email and Slack reply drafts, and tracks open loops.",
         "summary": "Keeps client, partner, and team replies ready to review and send.",
-        "domains": ["email", "slack", "follow-ups", "operations"],
-        "keywords": ["reply", "follow up", "follow-up", "email", "slack", "invoice", "meeting", "call", "client", "partner"],
+        "domains": ["email", "slack", "teams", "messaging", "follow-ups", "operations"],
+        "keywords": ["reply", "follow up", "follow-up", "email", "slack", "teams", "microsoft teams", "discord", "transcript", "granola", "fathom", "otter", "fireflies", "invoice", "meeting", "call", "client", "partner"],
         "responsibilities": [
             "Draft real replies in the user's voice on the exact channel the thread came from",
             "Track waiting-on-others threads and surface stalled loops"
@@ -127,7 +127,7 @@ STARTER_AGENTS: list[dict[str, Any]] = [
         "routines": [{"name": "Open-loop sweep", "schedule": "Daily at 10:00"}],
         "memory": ["Drafts only: hold the real final message, never instructions."],
         "skills": ["inbox-triage", "client-comms", "meeting-followups"],
-        "connectors": ["taskboard_mcp", "gmail", "outlook", "slack", "fireflies"],
+        "connectors": ["taskboard_mcp", "gmail", "outlook", "slack", "teams", "transcripts"],
         "default_engine": "auto",
         "can_send": False,
         "manual_path": "agents/operations-comms.md",
@@ -277,7 +277,7 @@ def route_text(text: str) -> dict[str, Any]:
     providers = config.detect_installed_providers(cfg)
     chosen_engine = best.get("default_engine", "auto")
     if chosen_engine == "auto":
-        for cand in ("claude", "codex", "gemini", "agy", "opencode", "ollama"):
+        for cand in config.PROVIDER_ORDER:
             if providers.get(cand, {}).get("installed") and providers.get(cand, {}).get("enabled"):
                 chosen_engine = cand
                 break

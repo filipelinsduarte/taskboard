@@ -119,8 +119,9 @@ package struct EmailDraft: Codable, Equatable, Sendable {
         let leftIsList = TaskDetailText.isListLine(left)
         let rightIsList = TaskDetailText.isListLine(right)
         if leftIsList || rightIsList { return leftIsList != rightIsList }
-        let signOffs = ["thanks,", "um abraço,"]
-        if signOffs.contains(left.lowercased()) && right.lowercased() == "alex" { return false }
+        let signOffs = ["thanks,", "best,", "cheers,", "regards,", "um abraço,"]
+        let isShortSignOffName = right.split(separator: " ").count <= 3 && !right.contains(".") && !right.contains("!") && !right.contains("?")
+        if signOffs.contains(left.lowercased()) && isShortSignOffName { return false }
         if signOffs.contains(right.lowercased()) { return true }
         if left.firstMatch(of: greeting) != nil && [",", "!", ":"].contains(left.last) { return true }
         return left.firstMatch(of: #/[.!?][”"’')]*$/#) != nil && !startsWithHeader(right)
